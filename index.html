@@ -1,0 +1,309 @@
+import React, { useState, useEffect } from 'react';
+
+// ข้อมูลเฉลยของตราชั่งทั้ง 10 ข้อ
+// อ้างอิงองศาและตำแหน่งจากรูปภาพต้นฉบับ
+const scaleData = [
+  { id: 1, color: "#1976D2", kg: 1, kheed: 2, tick: 2, after: 1, value: 1.2 }, // น้ำเงิน
+  { id: 2, color: "#4CAF50", kg: 4, kheed: 8, tick: 8, after: 4, value: 4.8 }, // เขียว
+  { id: 3, color: "#FFC107", kg: 2, kheed: 4, tick: 4, after: 2, value: 2.4 }, // เหลือง
+  { id: 4, color: "#9C27B0", kg: 3, kheed: 0, tick: 0, after: 3, value: 3.0 }, // ม่วง
+  { id: 5, color: "#E91E63", kg: 1, kheed: 1, tick: 1, after: 1, value: 1.1 }, // ชมพู
+  { id: 6, color: "#FF9800", kg: 3, kheed: 6, tick: 6, after: 3, value: 3.6 }, // ส้ม
+  { id: 7, color: "#00BCD4", kg: 4, kheed: 0, tick: 0, after: 4, value: 4.0 }, // ฟ้า
+  { id: 8, color: "#2196F3", kg: 0, kheed: 0, tick: 0, after: 0, value: 0.0 }, // น้ำเงินอ่อน
+  { id: 9, color: "#8BC34A", kg: 2, kheed: 7, tick: 7, after: 2, value: 2.7 }, // เขียวอ่อน
+  { id: 10, color: "#FFB300", kg: 4, kheed: 5, tick: 5, after: 4, value: 4.5 } // เหลืองส้ม
+];
+
+// คอมโพเนนต์วาดรูปตราชั่ง
+const Scale = ({ value, color, number }) => {
+  const cx = 100;
+  const cy = 130;
+  const rOuter = 75;
+  const rInner = 60;
+
+  // วาดขีดตราชั่ง (0-5 กิโลกรัม -> 50 ขีดเล็ก)
+  const ticks = [];
+  for (let i = 0; i <= 50; i++) {
+    // 1 กิโลกรัม = 60 องศา, 1 ขีด = 6 องศา (เริ่มจาก -90 องศา หรือด้านบนสุด)
+    const angle = -90 + (i * 6);
+    const isLong = i % 10 === 0;
+    const isMedium = i % 5 === 0 && !isLong;
+    const length = isLong ? 8 : isMedium ? 5 : 3;
+    const rad = angle * Math.PI / 180;
+
+    const x1 = cx + rInner * Math.cos(rad);
+    const y1 = cy + rInner * Math.sin(rad);
+    const x2 = cx + (rInner - length) * Math.cos(rad);
+    const y2 = cy + (rInner - length) * Math.sin(rad);
+
+    ticks.push(
+      <line key={`tick-${i}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#333" strokeWidth={isLong ? 2 : 1} />
+    );
+
+    // ตัวเลขกิโลกรัม
+    if (isLong) {
+      const textRad = 45; // ระยะห่างตัวเลขจากจุดศูนย์กลาง
+      const tx = cx + textRad * Math.cos(rad);
+      const ty = cy + textRad * Math.sin(rad);
+      ticks.push(
+        <text key={`text-${i}`} x={tx} y={ty} textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="bold" fill="#000" style={{ fontFamily: 'Arial, sans-serif' }}>
+          {i / 10}
+        </text>
+      );
+    }
+  }
+
+  // องศาของเข็มตราชั่ง
+  const arrowAngle = -90 + (value * 60);
+
+  return (
+    <div className="relative w-full aspect-square flex items-center justify-center max-w-[350px] mx-auto">
+      <svg viewBox="0 0 200 240" className="w-full h-full drop-shadow-sm">
+        {/* ขาตั้งตราชั่ง */}
+        <rect x="55" y="215" width="15" height="10" rx="3" fill="#555" />
+        <rect x="130" y="215" width="15" height="10" rx="3" fill="#555" />
+        
+        {/* ฐานตราชั่ง */}
+        <path d="M 50 215 L 150 215 L 135 150 L 65 150 Z" fill={color} />
+        <path d="M 55 210 L 145 210 L 135 150 L 65 150 Z" fill="rgba(255,255,255,0.15)" />
+
+        {/* เสารองถาด */}
+        <rect x="90" y="40" width="20" height="25" fill={color} />
+        
+        {/* ถาดรอง */}
+        <path d="M 20 30 C 20 42, 180 42, 180 30 C 180 18, 20 18, 20 30" fill="#E0E0E0" stroke="#BDBDBD" strokeWidth="2" />
+        <path d="M 35 30 C 35 37, 165 37, 165 30" fill="none" stroke="#9E9E9E" strokeWidth="1" />
+
+        {/* ตัวเครื่องตราชั่งวงกลม */}
+        <circle cx={cx} cy={cy} r={rOuter} fill={color} stroke="rgba(0,0,0,0.1)" strokeWidth="2" />
+        <circle cx={cx} cy={cy} r={rInner} fill="#fff" stroke="#ccc" strokeWidth="1" />
+        <circle cx={cx} cy={cy} r={rInner-1} fill="#fff" stroke="#eee" strokeWidth="2" />
+
+        {/* ขีดและตัวเลข */}
+        {ticks}
+
+        {/* เข็มสีแดง */}
+        <g transform={`translate(${cx}, ${cy}) rotate(${arrowAngle})`}>
+          <polygon points="-4,-4 52,0 -4,4" fill="#E53935" />
+          <circle cx="0" cy="0" r="5" fill="#757575" stroke="#424242" strokeWidth="1" />
+          <circle cx="0" cy="0" r="2" fill="#fff" />
+        </g>
+      </svg>
+
+      {/* ป้ายหมายเลขข้อ */}
+      <div 
+        className="absolute top-2 left-2 w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-md"
+        style={{ backgroundColor: color, border: '2px solid white' }}
+      >
+        {number}
+      </div>
+    </div>
+  );
+};
+
+export default function App() {
+  const [answers, setAnswers] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [score, setScore] = useState(0);
+
+  // โหลดฟอนต์ภาษาไทยเพื่อให้ดูคล้ายใบงานจริง
+  useEffect(() => {
+    const link = document.createElement('link');
+    link.href = 'https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap';
+    link.rel = 'stylesheet';
+    document.head.appendChild(link);
+  }, []);
+
+  const handleInputChange = (id, field, value) => {
+    if (submitted) return; // ล็อคไม่ให้แก้หลังส่ง
+    // กรองให้พิมพ์ได้เฉพาะตัวเลข
+    const numericValue = value.replace(/[^0-9]/g, '');
+    
+    setAnswers(prev => ({
+      ...prev,
+      [id]: {
+        ...prev[id],
+        [field]: numericValue
+      }
+    }));
+  };
+
+  const checkAnswers = () => {
+    let currentScore = 0;
+    
+    scaleData.forEach(item => {
+      const ans = answers[item.id] || {};
+      const isKgCorrect = parseInt(ans.kg) === item.kg;
+      const isKheedCorrect = parseInt(ans.kheed) === item.kheed;
+
+      // ต้องตอบถูกทั้ง 2 ช่อง ถึงจะได้ 1 คะแนน
+      if (isKgCorrect && isKheedCorrect) {
+        currentScore++;
+      }
+    });
+
+    setScore(currentScore);
+    setSubmitted(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const resetQuiz = () => {
+    setAnswers({});
+    setSubmitted(false);
+    setScore(0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // ฟังก์ชันช่วยกำหนดสีของช่อง input หลังตรวจคำตอบ
+  const getInputStyle = (id, field) => {
+    const baseStyle = "w-16 sm:w-20 text-xl border-b-2 border-dashed text-center outline-none transition-colors bg-transparent mx-2 pb-1";
+    if (!submitted) return `${baseStyle} border-gray-400 focus:border-blue-500 text-blue-700`;
+    
+    const ans = answers[id]?.[field];
+    const correct = scaleData.find(d => d.id === id)[field];
+    
+    // จัดการกรณีที่ปล่อยว่างไว้ (parseInt ของ undefined หรือ string ว่างจะได้ NaN)
+    const parsedAns = parseInt(ans);
+    
+    if (parsedAns === correct) {
+      return `${baseStyle} border-green-500 text-green-700 font-bold bg-green-50`;
+    } else {
+      return `${baseStyle} border-red-500 text-red-600 font-bold bg-red-50`;
+    }
+  };
+
+  return (
+    <div 
+      className="min-h-screen bg-[#F8FAFC] p-4 sm:p-8" 
+      style={{ fontFamily: "'Prompt', sans-serif" }}
+    >
+      <div className="max-w-6xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100">
+        
+        {/* --- ส่วนหัวใบงาน --- */}
+        <div className="p-6 sm:p-8 border-b border-gray-100 bg-white">
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-6 mb-6">
+            
+            {/* หัวข้อ */}
+            <div className="flex items-center gap-3 bg-blue-50 px-6 py-3 rounded-full border-2 border-blue-200 w-full lg:w-auto justify-center shadow-sm">
+              <span className="text-3xl">⭐</span>
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#1976D2] tracking-wide">
+                โจทย์การวัดน้ำหนัก
+              </h1>
+            </div>
+
+            {/* ชื่อ-ชั้น */}
+            <div className="flex flex-col sm:flex-row items-center gap-4 bg-white px-6 py-4 rounded-3xl sm:rounded-full border-2 border-[#4CAF50] w-full lg:flex-1 shadow-sm">
+              <div className="flex-1 flex items-center gap-2 w-full">
+                <span className="whitespace-nowrap font-medium text-gray-700">ชื่อ-สกุล</span>
+                <input type="text" className="w-full border-b-2 border-dotted border-gray-400 outline-none px-2 focus:border-[#4CAF50] text-blue-700" placeholder="พิมพ์ชื่อที่นี่..." />
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <span className="whitespace-nowrap font-medium text-gray-700">ชั้น ป.1/</span>
+                <input type="text" className="w-16 border-b-2 border-dotted border-gray-400 outline-none text-center focus:border-[#4CAF50] text-blue-700" />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 text-red-600 font-medium text-lg sm:text-xl">
+            <span className="font-bold">คำชี้แจง :</span>
+            <p>ให้นักเรียนดูหน้าปัดตราชั่ง แล้วเขียนน้ำหนักที่ได้ลงในช่องว่าง (หน่วยเป็นกิโลกรัม)</p>
+          </div>
+        </div>
+
+        {/* --- แสดงคะแนน (กรณีส่งแล้ว) --- */}
+        {submitted && (
+          <div className="bg-green-50 p-6 border-b border-green-100 flex flex-col items-center justify-center animate-fade-in">
+            <h2 className="text-2xl font-bold text-green-800 mb-2">คะแนนของคุณ</h2>
+            <div className="text-6xl font-black text-green-600 drop-shadow-sm mb-4">
+              {score} <span className="text-3xl text-green-800">/ 10</span>
+            </div>
+            <button
+              onClick={resetQuiz}
+              className="bg-white border-2 border-gray-300 hover:bg-gray-50 text-gray-700 font-bold py-2 px-8 rounded-full shadow-sm transition-all"
+            >
+              ลองทำใหม่อีกครั้ง
+            </button>
+          </div>
+        )}
+
+        {/* --- ส่วนคำถาม --- */}
+        <div className="p-6 sm:p-8 bg-gray-50">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
+            {scaleData.map((item) => (
+              <div 
+                key={item.id} 
+                className="bg-white rounded-3xl p-6 md:p-8 flex flex-col shadow-sm hover:shadow-md transition-shadow relative border-2"
+                style={{ borderColor: item.color }}
+              >
+                {/* รูปตราชั่ง */}
+                <Scale value={item.value} color={item.color} number={item.id} />
+                
+                {/* ส่วนกรอกคำตอบ */}
+                <div 
+                  className="mt-6 pt-6 border-t-2 flex flex-col gap-3 text-lg sm:text-xl text-gray-700 font-medium"
+                  style={{ borderTopColor: `${item.color}33` }}
+                >
+                  <div className="flex items-center justify-center flex-wrap">
+                    <input 
+                      type="text" 
+                      inputMode="numeric"
+                      value={answers[item.id]?.kg || ''}
+                      onChange={(e) => handleInputChange(item.id, 'kg', e.target.value)}
+                      className={getInputStyle(item.id, 'kg')} 
+                      readOnly={submitted}
+                    />
+                    <span>กิโลกรัม</span>
+                    <input 
+                      type="text" 
+                      inputMode="numeric"
+                      value={answers[item.id]?.kheed || ''}
+                      onChange={(e) => handleInputChange(item.id, 'kheed', e.target.value)}
+                      className={getInputStyle(item.id, 'kheed')} 
+                      readOnly={submitted}
+                    />
+                    <span>ขีด</span>
+                  </div>
+                  
+                  {/* แสดงเฉลยด้านล่างหากตอบผิด */}
+                  {submitted && (
+                    <div className="text-center mt-4">
+                      {(parseInt(answers[item.id]?.kg) !== item.kg || 
+                        parseInt(answers[item.id]?.kheed) !== item.kheed) && (
+                        <div className="text-base text-green-700 bg-green-50 p-3 rounded-xl border border-green-200 shadow-sm">
+                          <strong>เฉลย:</strong> {item.kg} กิโลกรัม {item.kheed} ขีด
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* ปุ่มส่งคำตอบ */}
+          {!submitted && (
+            <div className="mt-10 flex justify-center">
+              <button
+                onClick={checkAnswers}
+                className="bg-[#1976D2] hover:bg-[#1565C0] text-white font-bold py-4 px-12 rounded-full shadow-lg transform transition active:scale-95 text-2xl"
+              >
+                ตรวจคำตอบ 📝
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+      
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(-10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+          animation: fadeIn 0.5s ease-out forwards;
+        }
+      `}} />
+    </div>
+  );
+}
